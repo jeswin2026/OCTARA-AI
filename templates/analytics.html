@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}Analytics{% endblock %}
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.umd.min.js"></script>
+<style>
+  .page-header { background:linear-gradient(135deg,#4f46e5,#7c3aed); border-radius:18px; padding:1.8rem 2rem; color:#fff; margin-bottom:1.5rem; }
+  .page-header h4 { font-weight:700; margin:0; }
+  .page-header p  { margin:.3rem 0 0; opacity:.85; font-size:.9rem; }
+  .stat-card { border-radius:14px; padding:1.2rem 1.5rem; color:#fff; }
+  .sc-green  { background:linear-gradient(135deg,#059669,#10b981); }
+  .sc-red    { background:linear-gradient(135deg,#dc2626,#ef4444); }
+  .sc-blue   { background:linear-gradient(135deg,#1d4ed8,#3b82f6); }
+  .sc-purple { background:linear-gradient(135deg,#6d28d9,#8b5cf6); }
+  .stat-card .lbl { font-size:.75rem; opacity:.85; text-transform:uppercase; letter-spacing:.05em; }
+  .stat-card .val { font-size:1.6rem; font-weight:700; margin:.2rem 0; }
+  .chart-card { border-radius:16px; border:none; box-shadow:0 2px 10px rgba(0,0,0,.08); }
+  .insight-item { background:#f8fafc; border-radius:10px; padding:.75rem 1rem; margin-bottom:.5rem; font-size:.875rem; }
+  .cat-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:.6rem; font-size:.875rem; }
+  .cat-bar { height:6px; border-radius:3px; background:#e5e7eb; flex:1; margin:0 .75rem; }
+  .cat-bar-fill { height:6px; border-radius:3px; }
+</style>
+{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h4><i class="fas fa-chart-bar me-2"></i>Spending Analytics</h4>
+  <p>Deep dive into your income, expenses and AI-powered spending predictions.</p>
+</div>
+
+<!-- Stat cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3"><div class="stat-card sc-green"><div class="lbl">Total Income</div><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(total_income) }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card sc-red"><div class="lbl">Total Expenses</div><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(total_expenses) }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card sc-blue"><div class="lbl">Net Savings</div><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(total_income - total_expenses) }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-card sc-purple"><div class="lbl">Savings Rate</div><div class="val">{{ "%.1f"|format(((total_income-total_expenses)/total_income*100) if total_income > 0 else 0) }}%</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- Daily chart -->
+  <div class="col-12 col-lg-7">
+    <div class="chart-card card">
+      <div class="card-header bg-white fw-bold"><i class="fas fa-chart-line me-2 text-primary"></i>Daily Spending — Last 14 Days</div>
+      <div class="card-body"><canvas id="dailyChart" height="160"></canvas></div>
+    </div>
+  </div>
+  <!-- Category breakdown -->
+  <div class="col-12 col-lg-5">
+    <div class="chart-card card h-100">
+      <div class="card-header bg-white fw-bold"><i class="fas fa-chart-pie me-2 text-purple" style="color:#8b5cf6"></i>Category Breakdown</div>
+      <div class="card-body">
+        {% if category_breakdown %}
+        <canvas id="catChart" style="max-height:180px" class="mb-3"></canvas>
+        {% set palette = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#3b82f6','#ec4899','#14b8a6','#f97316','#84cc16'] %}
+        {% for cat, amt in category_breakdown.items() %}
+        {% set pct = ((amt / total_expenses * 100) if total_expenses > 0 else 0)|round(0)|int %}
+        <div class="cat-row">
+          <span style="min-width:120px;font-size:.8rem">{{ cat }}</span>
+          <div class="cat-bar"><div class="cat-bar-fill" style="width:{{ pct }}%;background:{{ palette[loop.index0 % palette|length] }}"></div></div>
+          <span class="fw-semibold" style="font-size:.8rem;min-width:70px;text-align:right">{{ currency_symbol }}{{ "{:,.0f}".format(amt) }}</span>
+        </div>
+        {% endfor %}
+        {% else %}
+        <p class="text-muted text-center py-4">No expense data yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Monthly chart -->
+<div class="row g-3 mb-4">
+  <div class="col-12">
+    <div class="chart-card card">
+      <div class="card-header bg-white fw-bold"><i class="fas fa-chart-bar me-2 text-success"></i>Monthly Spending Trend</div>
+      <div class="card-body"><canvas id="monthlyChart" height="120"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- AI Predictions + Tips -->
+<div class="row g-3">
+  {% if prediction %}
+  <div class="col-12 col-md-5">
+    <div class="chart-card card">
+      <div class="card-header bg-white fw-bold"><i class="fas fa-brain me-2" style="color:#8b5cf6"></i>AI Month Prediction</div>
+      <div class="card-body">
+        <div class="row g-2 mb-3">
+          <div class="col-6"><div class="p-3 bg-light rounded text-center"><div class="small text-muted">Spent so far</div><div class="fw-bold">{{ currency_symbol }}{{ "{:,.0f}".format(prediction['spent_so_far']) }}</div></div></div>
+          <div class="col-6"><div class="p-3 bg-light rounded text-center"><div class="small text-muted">Daily rate</div><div class="fw-bold">{{ currency_symbol }}{{ "{:,.0f}".format(prediction['daily_rate']) }}</div></div></div>
+          <div class="col-6"><div class="p-3 rounded text-center" style="background:#fef9c3"><div class="small text-muted">Predicted total</div><div class="fw-bold text-warning">{{ currency_symbol }}{{ "{:,.0f}".format(prediction['predicted_total']) }}</div></div></div>
+          <div class="col-6"><div class="p-3 bg-light rounded text-center"><div class="small text-muted">Days left</div><div class="fw-bold">{{ prediction['days_remaining'] }}</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  <div class="col-12 col-md-{{ '7' if prediction else '12' }}">
+    <div class="chart-card card">
+      <div class="card-header bg-white fw-bold"><i class="fas fa-lightbulb me-2 text-warning"></i>AI Savings Suggestions</div>
+      <div class="card-body">
+        {% for s in savings_suggestions %}
+        <div class="insight-item">{{ s }}</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const palette = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#3b82f6','#ec4899','#14b8a6','#f97316','#84cc16'];
+fetch('/api/chart-data').then(r=>r.json()).then(d => {
+  new Chart(document.getElementById('dailyChart'), {
+    type:'line',
+    data:{ labels:d.daily_dates, datasets:[{ label:'Daily Spend', data:d.daily_amounts,
+      borderColor:'#4f46e5', backgroundColor:'rgba(79,70,229,.1)', fill:true, tension:.4, pointRadius:4 }] },
+    options:{ plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+  });
+  new Chart(document.getElementById('monthlyChart'), {
+    type:'bar',
+    data:{ labels:d.monthly_labels, datasets:[{ label:'Monthly', data:d.monthly_amounts,
+      backgroundColor:'#10b981', borderRadius:8 }] },
+    options:{ plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+  });
+  {% if category_breakdown %}
+  new Chart(document.getElementById('catChart'), {
+    type:'doughnut',
+    data:{ labels:{{ category_breakdown.keys()|list|tojson }}, datasets:[{ data:{{ category_breakdown.values()|list|tojson }}, backgroundColor:palette }] },
+    options:{ plugins:{legend:{display:false}}, cutout:'65%' }
+  });
+  {% endif %}
+});
+</script>
+{% endblock %}

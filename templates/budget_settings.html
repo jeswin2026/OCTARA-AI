@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Budget Settings{% endblock %}
+{% block page_title %}Budget Settings{% endblock %}
+{% block head %}
+<style>
+  .page-header { background:linear-gradient(135deg,#c2410c,#f97316); border-radius:18px; padding:1.8rem 2rem; color:#fff; margin-bottom:1.5rem; }
+  .page-header h4 { font-weight:700; margin:0; }
+  .page-header p  { margin:.3rem 0 0; opacity:.85; font-size:.9rem; }
+  .settings-card { border-radius:16px; border:none; box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  .form-label { font-weight:600; color:#374151; font-size:.88rem; }
+  .form-control { border-radius:10px; border:1.5px solid #e5e7eb; padding:.65rem 1rem; }
+  .form-control:focus { border-color:#f97316; box-shadow:0 0 0 3px rgba(249,115,22,.12); }
+  .input-group-text { background:#fff7ed; border:1.5px solid #e5e7eb; color:#c2410c; font-weight:700; border-radius:10px 0 0 10px; }
+  .cat-item { background:#f8fafc; border-radius:12px; padding:.9rem 1rem; margin-bottom:.5rem; display:flex; align-items:center; gap:1rem; }
+  .cat-icon { width:36px; height:36px; border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0; }
+  .btn-save { background:linear-gradient(135deg,#c2410c,#f97316); border:none; border-radius:12px; padding:.8rem; font-weight:600; }
+  .monthly-box { background:linear-gradient(135deg,#fff7ed,#ffedd5); border-radius:14px; padding:1.25rem; border:2px solid #fed7aa; margin-bottom:1.5rem; }
+  .monthly-box label { font-size:1rem; font-weight:700; color:#c2410c; }
+</style>
+{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h4><i class="fas fa-sliders-h me-2"></i>Budget Settings</h4>
+  <p>Set your monthly spending limits by category to stay on track.</p>
+</div>
+
+<form method="POST">
+  <div class="row g-4">
+    <div class="col-12 col-lg-4">
+      <div class="settings-card card">
+        <div class="card-header bg-white fw-bold py-3"><i class="fas fa-wallet me-2 text-warning"></i>Overall Monthly Budget</div>
+        <div class="card-body">
+          <div class="monthly-box">
+            <label class="form-label d-block mb-2">Total Monthly Limit ({{ currency_symbol }})</label>
+            <div class="input-group">
+              <span class="input-group-text">{{ currency_symbol }}</span>
+              <input type="number" step="100" min="0" name="monthly_limit" class="form-control form-control-lg"
+                     value="{{ budget_settings.get('_monthly_total', '') }}" placeholder="e.g. 80000"/>
+            </div>
+            <div class="form-text mt-2">Cap on all spending combined per month.</div>
+          </div>
+          <div class="p-3 bg-light rounded" style="font-size:.82rem;color:#6b7280">
+            <i class="fas fa-info-circle me-1 text-primary"></i>
+            Leave a field blank to set no limit for that category. You'll still see spending tracked for it.
+          </div>
+        </div>
+        <div class="card-footer bg-white">
+          <button type="submit" class="btn btn-warning btn-save w-100 text-white fw-semibold">
+            <i class="fas fa-save me-2"></i>Save All Settings
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-8">
+      <div class="settings-card card">
+        <div class="card-header bg-white fw-bold py-3"><i class="fas fa-list me-2 text-orange" style="color:#f97316"></i>Category-wise Limits</div>
+        <div class="card-body">
+          {% set cat_icons = {'Housing':'🏠','Food & Dining':'🍽️','Transportation':'🚗','Healthcare':'🏥','Entertainment':'🎬','Shopping':'🛍️','Education':'📚','Utilities':'💡','Savings & Investment':'💰','Other':'📦'} %}
+          {% set cat_colors = {'Housing':'#ede9fe','Food & Dining':'#dcfce7','Transportation':'#dbeafe','Healthcare':'#fee2e2','Entertainment':'#fce7f3','Shopping':'#ffedd5','Education':'#fef9c3','Utilities':'#ccfbf1','Savings & Investment':'#d1fae5','Other':'#f1f5f9'} %}
+          <div class="row g-2">
+          {% for cat in categories %}
+          <div class="col-12 col-md-6">
+            <div class="cat-item">
+              <div class="cat-icon" style="background:{{ cat_colors.get(cat,'#f1f5f9') }}">{{ cat_icons.get(cat,'📌') }}</div>
+              <div style="flex:1">
+                <div class="form-label mb-1" style="font-size:.8rem">{{ cat }}</div>
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text" style="font-size:.8rem">{{ currency_symbol }}</span>
+                  <input type="number" step="100" min="0" name="limit_{{ cat }}" class="form-control"
+                         value="{{ budget_settings.get(cat, '') }}" placeholder="No limit"/>
+                </div>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

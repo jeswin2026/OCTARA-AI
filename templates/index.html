@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}OCTARA AI — Smart Financial Planning{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="hero-content">
+    <div class="hero-badge">
+      <span>🤖</span> AI-Powered Financial Planning
+    </div>
+
+    <h1>Take Control of<br>Your Finances</h1>
+
+    <p>
+      Track income and expenses, analyze spending patterns,
+      get smart budget recommendations, and receive instant
+      overspending alerts — all in one place.
+    </p>
+
+    <div class="hero-cta">
+      <a href="{{ url_for('dashboard') }}" class="btn btn-primary">
+        📊 View Dashboard
+      </a>
+      <a href="{{ url_for('add_income') }}" class="btn btn-secondary">
+        + Add Income
+      </a>
+    </div>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon">📥</div>
+        <h3>Track Income</h3>
+        <p>Log all your income sources with dates for accurate financial tracking.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📤</div>
+        <h3>Manage Expenses</h3>
+        <p>Categorize and record expenses to understand exactly where money goes.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🧠</div>
+        <h3>AI Analysis</h3>
+        <p>Get intelligent recommendations and spending pattern insights automatically.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📈</div>
+        <h3>Visual Reports</h3>
+        <p>Beautiful charts and summaries make your financial health easy to understand.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🚨</div>
+        <h3>Smart Alerts</h3>
+        <p>Instant notifications when you're approaching or exceeding budget limits.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">💾</div>
+        <h3>Persistent Storage</h3>
+        <p>All your financial data is securely stored in a local SQLite database.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — BudgetAI{% endblock %}
+{% block extra_css %}
+<style>
+.health-badge {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    padding: 0.4rem 0.9rem; border-radius: 20px;
+    font-size: 0.8rem; font-weight: 600;
+}
+.health-Excellent { background:#d4edda; color:#155724; }
+.health-Good      { background:#d1ecf1; color:#0c5460; }
+.health-Fair      { background:#fff3cd; color:#856404; }
+.health-Critical  { background:#f8d7da; color:#721c24; }
+.health-No-Data   { background:#e2e3e5; color:#383d41; }
+.progress-bar { background: var(--border); border-radius: 4px; height: 6px; overflow: hidden; margin-top: 0.4rem; }
+.progress-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease; }
+.section-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    margin-bottom: 1rem;
+    display: flex; align-items: center; gap: 0.5rem;
+}
+.prediction-box {
+    background: linear-gradient(135deg, #0d0d0d 0%, #1a3d54 100%);
+    color: white;
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+.prediction-box .label { color: rgba(255,255,255,0.6); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.prediction-box .value { font-family: 'Syne', sans-serif; font-size: 1.6rem; font-weight: 700; color: var(--gold-light); }
+</style>
+{% endblock %}
+{% block content %}
+
+<div class="flex-between page-header">
+    <div>
+        <h1>Dashboard</h1>
+        <p>{{ report.generated_at }} &nbsp;·&nbsp;
+            <span class="health-badge health-{{ report.health_status|replace(' ', '-') }}">
+                {{ report.health_status }}
+            </span>
+        </p>
+    </div>
+    <div style="display:flex;gap:0.5rem;">
+        <a href="/add-income" class="btn btn-green btn-sm">+ Income</a>
+        <a href="/add-expense" class="btn btn-primary btn-sm">+ Expense</a>
+    </div>
+</div>
+
+<!-- Alerts -->
+{% if alerts %}
+<div style="margin-bottom:1.5rem;">
+    {% for alert in alerts %}
+    <div class="alert alert-{{ alert.level }}">{{ alert.get('icon','') }} {{ alert.message }}</div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- Stats -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-label">Total Income</div>
+        <div class="stat-value green">${{ '{:,.2f}'.format(total_income) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Total Expenses</div>
+        <div class="stat-value red">${{ '{:,.2f}'.format(total_expenses) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Net Savings</div>
+        <div class="stat-value {{ 'green' if savings >= 0 else 'red' }}">${{ '{:,.2f}'.format(savings) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Savings Rate</div>
+        <div class="stat-value gold">{{ report.savings_pct }}%</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Today's Spending</div>
+        <div class="stat-value">${{ '{:,.2f}'.format(today_spending) }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">This Month</div>
+        <div class="stat-value">${{ '{:,.2f}'.format(month_spending) }}</div>
+    </div>
+</div>
+
+<!-- Prediction + Daily/Weekly Reports -->
+{% if prediction %}
+<div class="prediction-box">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.5rem;">
+        <div>
+            <div class="label">Spent This Month</div>
+            <div class="value">${{ '{:,.2f}'.format(prediction.spent_so_far) }}</div>
+        </div>
+        <div>
+            <div class="label">Predicted Total</div>
+            <div class="value">${{ '{:,.2f}'.format(prediction.predicted_total) }}</div>
+        </div>
+        <div>
+            <div class="label">Daily Rate</div>
+            <div class="value">${{ '{:,.2f}'.format(prediction.daily_rate) }}/day</div>
+        </div>
+    </div>
+    <div style="margin-top:0.75rem;color:rgba(255,255,255,0.5);font-size:0.78rem;">
+        🤖 AI Prediction: {{ prediction.days_remaining }} days remaining · Estimated ${{ '{:,.2f}'.format(prediction.predicted_remaining) }} more to spend
+    </div>
+</div>
+{% endif %}
+
+<div class="grid-2">
+    <!-- Category Breakdown -->
+    <div class="card">
+        <div class="card-title">Spending by Category</div>
+        {% if category_breakdown %}
+            {% for cat, amt in category_breakdown.items() %}
+            <div style="margin-bottom:0.9rem;">
+                <div class="flex-between" style="font-size:0.85rem;margin-bottom:0.3rem;">
+                    <span>{{ cat }}</span>
+                    <span style="font-weight:600;">${{ '{:,.2f}'.format(amt) }}
+                        <span style="color:var(--muted);font-weight:400;font-size:0.78rem;">({{ report.category_percentages.get(cat, 0) }}%)</span>
+                    </span>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width:{{ [report.category_percentages.get(cat, 0), 100]|min }}%;background:var(--sage);"></div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="text-muted">No expenses recorded yet.</p>
+        {% endif %}
+    </div>
+
+    <!-- Recommendations & Suggestions -->
+    <div>
+        <div class="card" style="margin-bottom:1rem;">
+            <div class="card-title">Recommendations</div>
+            {% for rec in recommendations %}
+            <div style="font-size:0.85rem;padding:0.4rem 0;border-bottom:1px solid var(--border);">{{ rec }}</div>
+            {% endfor %}
+        </div>
+        <div class="card">
+            <div class="card-title">💡 AI Savings Tips</div>
+            {% for sug in savings_suggestions %}
+            <div style="font-size:0.85rem;padding:0.4rem 0;border-bottom:1px solid var(--border);">{{ sug }}</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="grid-2 mt-3">
+    <!-- Recent Expenses -->
+    <div class="card">
+        <div class="flex-between" style="margin-bottom:1rem;">
+            <div class="card-title" style="margin:0">Recent Expenses</div>
+            <a href="/add-expense" class="btn btn-primary btn-sm">+ Add</a>
+        </div>
+        {% if recent_expenses %}
+        <table>
+            <thead><tr><th>Date</th><th>Category</th><th>Amount</th><th></th></tr></thead>
+            <tbody>
+            {% for exp in recent_expenses %}
+            <tr>
+                <td style="color:var(--muted)">{{ exp.date }}</td>
+                <td><span class="badge badge-blue">{{ exp.category }}</span></td>
+                <td style="font-weight:600;">${{ '{:,.2f}'.format(exp.amount) }}</td>
+                <td>
+                    <form method="POST" action="/delete-expense/{{ exp.id }}" style="display:inline;">
+                        <button class="btn btn-ghost btn-sm" style="padding:0.2rem 0.5rem;color:var(--coral);" onclick="return confirm('Delete?')">×</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted">No expenses yet.</p>
+        {% endif %}
+    </div>
+
+    <!-- Spending Patterns + Bills -->
+    <div>
+        <div class="card" style="margin-bottom:1rem;">
+            <div class="card-title">Spending Patterns</div>
+            {% for p in spending_patterns %}
+            <div style="font-size:0.85rem;padding:0.4rem 0;border-bottom:1px solid var(--border);">{{ p }}</div>
+            {% endfor %}
+        </div>
+        <!-- Summary rows -->
+        <div class="card">
+            <div class="card-title">Period Reports</div>
+            <div style="font-size:0.85rem;padding:0.4rem 0;border-bottom:1px solid var(--border);">{{ daily_summary.message }}</div>
+            <div style="font-size:0.85rem;padding:0.4rem 0;border-bottom:1px solid var(--border);">{{ weekly_report.message }}</div>
+            <div style="font-size:0.85rem;padding:0.4rem 0;">{{ monthly_report.message }}</div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+async function loadChart() {
+    const data = await fetch('/api/chart-data').then(r => r.json());
+    if (!data.categories.length) return;
+
+    const ctx = document.getElementById('catChart');
+    if (!ctx) return;
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: data.categories,
+            datasets: [{
+                data: data.amounts,
+                backgroundColor: ['#4a7c59','#c9933a','#d4614a','#3a6b8a','#7a7468','#6fa880','#e8b55a','#5a9eb5','#c96a55','#8a6b3a'],
+                borderWidth: 0,
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: 'bottom', labels: { font: { family: 'DM Sans', size: 11 } } } }
+        }
+    });
+}
+loadChart();
+</script>
+<div style="max-width:320px;margin:2rem auto;" class="card">
+    <div class="card-title">Expense Distribution</div>
+    <canvas id="catChart"></canvas>
+</div>
+{% endblock %}

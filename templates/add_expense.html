@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Add Expense{% endblock %}
+{% block page_title %}Add Expense{% endblock %}
+{% block head %}
+<style>
+  .form-card { border-radius:20px; border:none; box-shadow:0 4px 24px rgba(0,0,0,.09); overflow:hidden; }
+  .form-card .card-header-custom { background:linear-gradient(135deg,#dc2626,#ef4444); padding:1.8rem 2rem; color:#fff; }
+  .form-card .card-header-custom h4 { font-weight:700; margin:0; }
+  .form-card .card-header-custom p  { margin:.3rem 0 0; opacity:.85; font-size:.9rem; }
+  .form-card .card-body { padding:2rem; }
+  .form-label { font-weight:600; color:#374151; font-size:.9rem; }
+  .form-control, .form-select { border-radius:10px; border:1.5px solid #e5e7eb; padding:.7rem 1rem; }
+  .form-control:focus, .form-select:focus { border-color:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,.12); }
+  .input-group-text { background:#fff5f5; border:1.5px solid #e5e7eb; color:#dc2626; font-weight:700; border-radius:10px 0 0 10px; }
+  .btn-save { background:linear-gradient(135deg,#dc2626,#ef4444); border:none; border-radius:12px; padding:.8rem; font-weight:600; font-size:1rem; }
+  .cat-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:.5rem; margin-top:.5rem; }
+  .cat-btn { background:#f8fafc; border:1.5px solid #e5e7eb; border-radius:10px; padding:.5rem .7rem; font-size:.8rem; cursor:pointer; text-align:center; transition:.15s; }
+  .cat-btn:hover, .cat-btn.selected { background:#fef2f2; border-color:#ef4444; color:#dc2626; font-weight:600; }
+  .tip-box { background:#fff5f5; border-radius:12px; padding:1rem 1.2rem; border-left:4px solid #ef4444; font-size:.85rem; color:#7f1d1d; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-12 col-md-9 col-lg-7">
+  <div class="form-card card">
+    <div class="card-header-custom">
+      <h4><i class="fas fa-minus-circle me-2"></i>Record New Expense</h4>
+      <p>Log your spending to keep your budget on track.</p>
+    </div>
+    <div class="card-body">
+      <form method="POST" id="expForm">
+        <div class="row g-3 mb-4">
+          <div class="col-12">
+            <label class="form-label">Expense Amount ({{ currency_symbol }})</label>
+            <div class="input-group">
+              <span class="input-group-text">{{ currency_symbol }}</span>
+              <input type="number" step="0.01" min="0.01" name="amount" class="form-control"
+                     placeholder="e.g. 1200.00" required autofocus/>
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label">Category</label>
+          <select name="category" id="catSelect" class="form-select" required onchange="syncCat(this.value)">
+            <option value="">Select a category...</option>
+            {% for cat in categories %}
+            <option value="{{ cat }}">{{ cat }}</option>
+            {% endfor %}
+          </select>
+          <div class="cat-grid mt-2">
+            {% set icons = {'Housing':'🏠','Food & Dining':'🍽️','Transportation':'🚗','Healthcare':'🏥','Entertainment':'🎬','Shopping':'🛍️','Education':'📚','Utilities':'💡','Savings & Investment':'💰','Other':'📦'} %}
+            {% for cat in categories %}
+            <div class="cat-btn" onclick="pickCat('{{ cat }}')">{{ icons.get(cat,'📌') }} {{ cat }}</div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-6">
+            <label class="form-label">Payment Method</label>
+            <select name="payment_method" class="form-select">
+              {% for pm in payment_methods %}
+              <option value="{{ pm }}">{{ pm }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Date</label>
+            <input type="date" name="date" id="expDate" class="form-control" required/>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label">Description <span class="text-muted fw-normal">(optional)</span></label>
+          <input type="text" name="description" class="form-control"
+                 placeholder="e.g. Grocery shopping at DMart, Uber ride to office"/>
+        </div>
+
+        <div class="d-grid gap-2">
+          <button type="submit" class="btn btn-danger btn-save text-white"><i class="fas fa-save me-2"></i>Save Expense</button>
+          <a href="{{ url_for('home') }}" class="btn btn-outline-secondary" style="border-radius:12px">Cancel</a>
+        </div>
+      </form>
+      <div class="tip-box mt-4">
+        <i class="fas fa-lightbulb me-2"></i><strong>Tip:</strong>
+        Categorising expenses correctly helps the AI give you more accurate spending insights and savings suggestions.
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('expDate').value = '{{ now_date }}';
+function pickCat(cat) {
+  document.getElementById('catSelect').value = cat;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+}
+function syncCat(val) {
+  document.querySelectorAll('.cat-btn').forEach(b => {
+    b.classList.toggle('selected', b.textContent.trim().endsWith(val));
+  });
+}
+</script>
+{% endblock %}

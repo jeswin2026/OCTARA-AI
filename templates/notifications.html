@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block head %}
+<style>
+  .page-header { background:linear-gradient(135deg,#d97706,#f59e0b); border-radius:18px; padding:1.8rem 2rem; color:#fff; margin-bottom:1.5rem; }
+  .page-header h4 { font-weight:700; margin:0; }
+  .page-header p  { margin:.3rem 0 0; opacity:.9; font-size:.9rem; }
+  .filter-bar { background:#fff; border-radius:14px; padding:1rem 1.25rem; box-shadow:0 2px 8px rgba(0,0,0,.07); margin-bottom:1.25rem; }
+  .notif-card { border-radius:14px; border:none; box-shadow:0 2px 8px rgba(0,0,0,.06); margin-bottom:.75rem; overflow:hidden; display:flex; }
+  .notif-card .stripe { width:5px; flex-shrink:0; }
+  .stripe-critical { background:#ef4444; }
+  .stripe-warning  { background:#f59e0b; }
+  .stripe-success  { background:#10b981; }
+  .stripe-info     { background:#6366f1; }
+  .notif-card .body { padding:.9rem 1.1rem; flex:1; }
+  .notif-card .meta { font-size:.75rem; color:#9ca3af; margin-top:.3rem; }
+  .badge-level { font-size:.68rem; padding:.25em .6em; border-radius:20px; }
+  .badge-type  { font-size:.68rem; background:#f1f5f9; color:#475569; border-radius:20px; padding:.25em .65em; }
+  .ack-btn { font-size:.75rem; padding:.25rem .7rem; border-radius:8px; }
+  .empty-state { text-align:center; padding:4rem; color:#9ca3af; }
+  .empty-state i { font-size:3.5rem; margin-bottom:1rem; display:block; }
+  .stat-strip { background:#fff; border-radius:14px; padding:1rem; box-shadow:0 2px 8px rgba(0,0,0,.07); text-align:center; }
+  .stat-strip .num { font-size:1.5rem; font-weight:700; }
+  .stat-strip .lbl { font-size:.72rem; color:#6b7280; text-transform:uppercase; }
+</style>
+{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h4><i class="fas fa-bell me-2"></i>Notification Centre</h4>
+  <p>All your alerts, summaries, reminders and AI tips in one place.</p>
+</div>
+
+<!-- Stats strip -->
+<div class="row g-2 mb-3">
+  {% set critical = logs | selectattr('level','equalto','critical') | list %}
+  {% set warning  = logs | selectattr('level','equalto','warning')  | list %}
+  {% set unread   = logs | rejectattr('acknowledged') | list %}
+  <div class="col-6 col-md-3"><div class="stat-strip"><div class="num text-danger">{{ critical|length }}</div><div class="lbl">Critical</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-strip"><div class="num text-warning">{{ warning|length }}</div><div class="lbl">Warnings</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-strip"><div class="num text-primary">{{ logs|length }}</div><div class="lbl">Total</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-strip"><div class="num text-info">{{ unread|length }}</div><div class="lbl">Unread</div></div></div>
+</div>
+
+<!-- Filter bar -->
+<div class="filter-bar d-flex flex-wrap gap-2 align-items-center">
+  <span class="fw-semibold small me-1"><i class="fas fa-filter me-1 text-muted"></i>Filter:</span>
+  <select id="filterLevel" class="form-select form-select-sm" style="max-width:140px" onchange="applyFilter()">
+    <option value="">All levels</option>
+    <option value="critical">🔴 Critical</option>
+    <option value="warning">🟡 Warning</option>
+    <option value="success">🟢 Success</option>
+    <option value="info">🔵 Info</option>
+  </select>
+  <select id="filterType" class="form-select form-select-sm" style="max-width:180px" onchange="applyFilter()">
+    <option value="">All types</option>
+    <option value="overspend_alert">Overspend Alert</option>
+    <option value="unusual_spending">Unusual Spending</option>
+    <option value="daily_summary">Daily Summary</option>
+    <option value="weekly_report">Weekly Report</option>
+    <option value="monthly_report">Monthly Report</option>
+    <option value="budget_exceeded">Budget Exceeded</option>
+    <option value="budget_80pct">Budget 80%</option>
+    <option value="bill_overdue">Bill Overdue</option>
+    <option value="bill_due_today">Bill Due Today</option>
+    <option value="bill_soon">Bill Due Soon</option>
+    <option value="bill_upcoming">Bill Upcoming</option>
+    <option value="ai_savings">AI Savings Tip</option>
+    <option value="positive_alert">Positive Alert</option>
+  </select>
+  <select id="filterRead" class="form-select form-select-sm" style="max-width:150px" onchange="applyFilter()">
+    <option value="">All</option>
+    <option value="unread">Unread only</option>
+    <option value="read">Read only</option>
+  </select>
+  <span id="filterCount" class="text-muted small ms-auto"></span>
+</div>
+
+<!-- Notification list -->
+<div id="notifList">
+{% if logs %}
+  {% for log in logs %}
+  <div class="notif-card" data-level="{{ log.level }}" data-type="{{ log.type }}" data-ack="{{ log.acknowledged }}">
+    <div class="stripe stripe-{{ log.level }}"></div>
+    <div class="body">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <div style="flex:1">
+          <div class="mb-1">
+            <span class="badge badge-level {{ 'bg-danger' if log.level=='critical' else ('bg-warning text-dark' if log.level=='warning' else ('bg-success' if log.level=='success' else 'bg-primary')) }} me-1">
+              {{ log.level|upper }}
+            </span>
+            <span class="badge-type">{{ log.type|replace('_',' ')|title }}</span>
+          </div>
+          <div style="font-size:.9rem">{{ log.message }}</div>
+          <div class="meta"><i class="fas fa-clock me-1"></i>{{ log.sent_at[:16] }}</div>
+        </div>
+        <div style="flex-shrink:0">
+          {% if log.acknowledged %}
+            <span class="badge bg-light text-success border" style="font-size:.72rem"><i class="fas fa-check me-1"></i>Read</span>
+          {% else %}
+            <button class="btn btn-sm btn-outline-primary ack-btn" onclick="ack({{ log.id }}, this)">Mark Read</button>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="card" style="border-radius:16px;border:none;box-shadow:0 2px 8px rgba(0,0,0,.07)">
+    <div class="empty-state">
+      <i class="fas fa-bell-slash text-muted"></i>
+      <p class="fw-semibold">No notifications yet</p>
+      <p class="small text-muted">Notifications appear here when you overspend, have bills due, or the AI has tips for you.<br>
+      You can also run <code>python seed_notifications.py</code> to add sample data.</p>
+    </div>
+  </div>
+{% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function applyFilter() {
+  const level = document.getElementById('filterLevel').value;
+  const type  = document.getElementById('filterType').value;
+  const read  = document.getElementById('filterRead').value;
+  let shown = 0;
+  document.querySelectorAll('#notifList .notif-card').forEach(el => {
+    const lvl = el.dataset.level;
+    const tp  = el.dataset.type;
+    const ack = el.dataset.ack;
+    const okLevel = !level || lvl === level;
+    const okType  = !type  || tp  === type;
+    const okRead  = !read
+                 || (read === 'unread' && ack === '0')
+                 || (read === 'read'   && ack === '1');
+    const show = okLevel && okType && okRead;
+    el.style.display = show ? '' : 'none';
+    if(show) shown++;
+  });
+  const total = document.querySelectorAll('#notifList .notif-card').length;
+  const el = document.getElementById('filterCount');
+  if(level || type || read) el.textContent = `${shown} of ${total} shown`;
+  else el.textContent = '';
+}
+
+function ack(id, btn) {
+  fetch('/notifications/acknowledge/' + id, {method:'POST'})
+    .then(() => {
+      btn.closest('.notif-card').dataset.ack = '1';
+      btn.outerHTML = '<span class="badge bg-light text-success border" style="font-size:.72rem"><i class="fas fa-check me-1"></i>Read</span>';
+    });
+}
+</script>
+{% endblock %}

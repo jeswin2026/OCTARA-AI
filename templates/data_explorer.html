@@ -1,0 +1,602 @@
+{% extends "base.html" %}
+{% block title %}Data Explorer{% endblock %}
+{% block page_title %}Data Explorer{% endblock %}
+
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.3.0/chart.umd.min.js"></script>
+<style>
+  .nav-tabs .nav-link { color:#6b7280; border-radius:8px 8px 0 0; font-size:.875rem; padding:.6rem 1rem; }
+  .nav-tabs .nav-link.active { color:#4f46e5; font-weight:600; border-bottom:3px solid #4f46e5; background:#fff; }
+  .section-card { border-radius:14px; border:none; box-shadow:0 2px 8px rgba(0,0,0,.07); margin-bottom:1.5rem; }
+  .data-table thead th { background:#f1f5f9; font-size:.78rem; text-transform:uppercase; letter-spacing:.05em; color:#475569; border:none; white-space:nowrap; }
+  .data-table td { font-size:.875rem; vertical-align:middle; }
+  .data-table tbody tr:hover { background:#f8fafc; }
+  .badge-cat { font-size:.72rem; padding:.3em .65em; border-radius:20px; }
+  .stat-mini { background:#f8fafc; border-radius:10px; padding:.8rem 1rem; text-align:center; }
+  .stat-mini .val { font-size:1.2rem; font-weight:700; color:#4f46e5; }
+  .stat-mini .lbl { font-size:.72rem; color:#6b7280; text-transform:uppercase; letter-spacing:.04em; }
+  .timeline-item { border-left:2px solid #e5e7eb; padding-left:1rem; margin-bottom:.75rem; position:relative; }
+  .timeline-item::before { content:''; width:10px; height:10px; border-radius:50%; position:absolute; left:-6px; top:5px; }
+  .timeline-income::before { background:#10b981; }
+  .timeline-expense::before { background:#ef4444; }
+  .filter-bar { background:#f8fafc; border-radius:10px; padding:.65rem 1rem; margin-bottom:1rem; }
+  .notif-critical { border-left:3px solid #ef4444; }
+  .notif-warning  { border-left:3px solid #f59e0b; }
+  .notif-success  { border-left:3px solid #10b981; }
+  .notif-info     { border-left:3px solid #6366f1; }
+  .tab-pane { padding-top:1.25rem; }
+  .no-data { color:#9ca3af; text-align:center; padding:2.5rem; font-size:.9rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Top summary row -->
+<div class="row g-2 mb-4">
+  <div class="col-6 col-md-3"><div class="stat-mini"><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(total_income) }}</div><div class="lbl">Total Income</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-mini"><div class="val" style="color:#ef4444">{{ currency_symbol }}{{ "{:,.0f}".format(total_expenses) }}</div><div class="lbl">Total Expenses</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-mini"><div class="val" style="color:#10b981">{{ currency_symbol }}{{ "{:,.0f}".format(savings) }}</div><div class="lbl">Net Savings</div></div></div>
+  <div class="col-6 col-md-3"><div class="stat-mini"><div class="val" style="color:#f59e0b">{{ income_count + expense_count }}</div><div class="lbl">Total Records</div></div></div>
+</div>
+
+<!-- Tab nav -->
+<ul class="nav nav-tabs border-bottom mb-0" id="explorerTabs" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-profile"  type="button"><i class="fas fa-user me-1"></i>Profile</button></li>
+  <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-income"   type="button"><i class="fas fa-arrow-down me-1 text-success"></i>Income <span class="badge bg-success ms-1">{{ income_count }}</span></button></li>
+  <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-expenses" type="button"><i class="fas fa-arrow-up me-1 text-danger"></i>Expenses <span class="badge bg-danger ms-1">{{ expense_count }}</span></button></li>
+  <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-budget"   type="button"><i class="fas fa-sliders-h me-1 text-primary"></i>Budget</button></li>
+  <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-history"  type="button"><i class="fas fa-history me-1"></i>History</button></li>
+  <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-analytics"type="button"><i class="fas fa-chart-bar me-1"></i>Analytics</button></li>
+  <li class="nav-item"><button class="nav-link"        data-bs-toggle="tab" data-bs-target="#tab-notifs"   type="button"><i class="fas fa-bell me-1 text-warning"></i>Notifications <span class="badge bg-warning text-dark ms-1">{{ notif_logs|length }}</span></button></li>
+</ul>
+
+<div class="tab-content bg-white shadow-sm rounded-bottom p-3">
+
+  <!-- ═══ TAB 1: USER PROFILE ═══════════════════════════════════════ -->
+  <div class="tab-pane fade show active" id="tab-profile" role="tabpanel">
+    <div class="row g-3">
+
+      <div class="col-md-5">
+        <div class="section-card card">
+          <div class="card-header bg-white fw-semibold"><i class="fas fa-id-card me-2 text-primary"></i>User Profile Data</div>
+          <div class="card-body p-0">
+            <table class="table table-borderless mb-0" style="font-size:.9rem">
+              <tr class="border-bottom"><td class="text-muted ps-3 py-2" style="width:42%">User ID</td><td class="py-2"><code>#{{ profile.user_id }}</code></td></tr>
+              <tr class="border-bottom"><td class="text-muted ps-3 py-2">Username</td><td class="py-2"><strong>{{ session_username }}</strong></td></tr>
+              <tr class="border-bottom"><td class="text-muted ps-3 py-2">Display Name</td><td class="py-2">{% if profile.name %}{{ profile.name }}{% else %}<span class="text-muted">Not set</span>{% endif %}</td></tr>
+              <tr class="border-bottom"><td class="text-muted ps-3 py-2">Email</td><td class="py-2">{% if profile.email %}{{ profile.email }}{% else %}<span class="text-muted">Not set</span>{% endif %}</td></tr>
+              <tr><td class="text-muted ps-3 py-2">Currency</td><td class="py-2"><span class="badge bg-primary">{{ profile.currency }}</span> {{ currency_symbol }}</td></tr>
+            </table>
+          </div>
+          <div class="card-footer bg-white"><a href="{{ url_for('profile') }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-edit me-1"></i>Edit Profile</a></div>
+        </div>
+      </div>
+
+      <div class="col-md-7">
+        <div class="section-card card">
+          <div class="card-header bg-white fw-semibold"><i class="fas fa-bell me-2 text-warning"></i>Notification Preferences</div>
+          <div class="card-body">
+            {% for key, label, icon in [
+              ('notify_overspend','Overspend Alerts','exclamation-triangle'),
+              ('notify_daily','Daily Summary','calendar-day'),
+              ('notify_weekly','Weekly Report','calendar-week'),
+              ('notify_bill','Bill Reminders','file-invoice'),
+              ('notify_ai','AI Savings Tips','robot')
+            ] %}
+            <div class="d-flex align-items-center justify-content-between mb-3">
+              <span class="small"><i class="fas fa-{{ icon }} me-2 text-muted"></i>{{ label }}</span>
+              {% if profile.get(key, 1) %}
+                <span class="badge bg-success px-3"><i class="fas fa-check me-1"></i>ON</span>
+              {% else %}
+                <span class="badge bg-light text-secondary px-3">OFF</span>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          <div class="card-footer bg-white"><a href="{{ url_for('profile') }}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-cog me-1"></i>Manage Preferences</a></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ TAB 2: INCOME ════════════════════════════════════════════ -->
+  <div class="tab-pane fade" id="tab-income" role="tabpanel">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0 fw-semibold">{{ income_count }} record(s) &mdash; Total: <span class="text-success">{{ currency_symbol }}{{ "{:,.2f}".format(total_income) }}</span></h6>
+      <a href="{{ url_for('add_income') }}" class="btn btn-sm btn-success"><i class="fas fa-plus me-1"></i>Add Income</a>
+    </div>
+
+    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+      <input type="text" id="incomeSearch" class="form-control form-control-sm" style="max-width:220px" placeholder="🔍 Search source..."/>
+      <select id="incomeMonth" class="form-select form-select-sm" style="max-width:160px">
+        <option value="">All months</option>
+        {% for m in income_months %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm btn-outline-secondary" onclick="exportTableById('incomeTable','income_records')"><i class="fas fa-download me-1"></i>CSV</button>
+      <span id="incomeCount" class="text-muted small ms-auto"></span>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table data-table" id="incomeTable">
+        <thead>
+          <tr><th>#</th><th>Date Received</th><th>Income Source</th><th class="text-end">Amount</th><th>Added On</th><th></th></tr>
+        </thead>
+        <tbody id="incomeTbody">
+          {% for r in all_income|sort(attribute='date', reverse=True) %}
+          <tr>
+            <td class="text-muted small">{{ r['id'] }}</td>
+            <td>{{ r['date'] }}</td>
+            <td>
+              <i class="fas fa-circle text-success me-1" style="font-size:.45rem;vertical-align:middle"></i>
+              <span class="src-text">{{ r['source'] }}</span>
+            </td>
+            <td class="text-end fw-semibold text-success">{{ currency_symbol }}{{ "{:,.2f}".format(r['amount']) }}</td>
+            <td class="text-muted small">{{ r['created_at'][:16] if r['created_at'] else '—' }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('delete_income', income_id=r['id']) }}" onsubmit="return confirm('Delete this income record?')">
+                <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash fa-xs"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="no-data">No income records yet. <a href="{{ url_for('add_income') }}">Add your first →</a></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 3: EXPENSES ══════════════════════════════════════════ -->
+  <div class="tab-pane fade" id="tab-expenses" role="tabpanel">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0 fw-semibold">{{ expense_count }} record(s) &mdash; Total: <span class="text-danger">{{ currency_symbol }}{{ "{:,.2f}".format(total_expenses) }}</span></h6>
+      <a href="{{ url_for('add_expense') }}" class="btn btn-sm btn-danger"><i class="fas fa-plus me-1"></i>Add Expense</a>
+    </div>
+
+    <div class="filter-bar d-flex gap-2 flex-wrap align-items-center">
+      <input type="text" id="expSearch" class="form-control form-control-sm" style="max-width:180px" placeholder="🔍 Description..."/>
+      <select id="expCategory" class="form-select form-select-sm" style="max-width:175px">
+        <option value="">All categories</option>
+        {% for cat in categories %}<option value="{{ cat }}">{{ cat }}</option>{% endfor %}
+      </select>
+      <select id="expMonth" class="form-select form-select-sm" style="max-width:150px">
+        <option value="">All months</option>
+        {% for m in expense_months %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+      </select>
+      <select id="expMethod" class="form-select form-select-sm" style="max-width:160px">
+        <option value="">All payment methods</option>
+        {% for pm in payment_methods %}<option value="{{ pm }}">{{ pm }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm btn-outline-secondary" onclick="exportTableById('expenseTable','expense_records')"><i class="fas fa-download me-1"></i>CSV</button>
+      <span id="expCount" class="text-muted small ms-auto"></span>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table data-table" id="expenseTable">
+        <thead>
+          <tr><th>#</th><th>Date &amp; Time</th><th>Category</th><th>Description</th><th>Payment Method</th><th class="text-end">Amount</th><th></th></tr>
+        </thead>
+        <tbody id="expenseTbody">
+          {% for r in all_expenses|sort(attribute='date', reverse=True) %}
+          <tr>
+            <td class="text-muted small">{{ r['id'] }}</td>
+            <td>
+              <div>{{ r['date'] }}</div>
+              {% if r['created_at'] %}<div class="text-muted" style="font-size:.7rem">{{ r['created_at'][:16] }}</div>{% endif %}
+            </td>
+            <td>
+              <span class="badge badge-cat"
+                style="background:{{ cat_colors.get(r['category'],'#6366f1') }}22;color:{{ cat_colors.get(r['category'],'#6366f1') }};border:1px solid {{ cat_colors.get(r['category'],'#6366f1') }}44">
+                {{ r['category'] }}
+              </span>
+            </td>
+            <td class="small">{{ r['description'] or '—' }}</td>
+            <td><span class="badge bg-light text-dark" style="font-size:.72rem">{{ r['payment_method'] }}</span></td>
+            <td class="text-end fw-semibold text-danger">{{ currency_symbol }}{{ "{:,.2f}".format(r['amount']) }}</td>
+            <td>
+              <form method="POST" action="{{ url_for('delete_expense', expense_id=r['id']) }}" onsubmit="return confirm('Delete this expense?')">
+                <button class="btn btn-sm btn-outline-danger py-0 px-2"><i class="fas fa-trash fa-xs"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="no-data">No expenses recorded yet. <a href="{{ url_for('add_expense') }}">Add your first →</a></td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 4: BUDGET SETTINGS ═══════════════════════════════════ -->
+  <div class="tab-pane fade" id="tab-budget" role="tabpanel">
+    <div class="row g-3">
+
+      <div class="col-md-4">
+        <div class="section-card card">
+          <div class="card-header bg-white fw-semibold"><i class="fas fa-wallet me-2 text-primary"></i>Monthly Budget Limit</div>
+          <div class="card-body text-center py-4">
+            {% set monthly = budget_settings.get('_monthly_total') %}
+            {% if monthly %}
+              <div class="fs-2 fw-bold text-primary">{{ currency_symbol }}{{ "{:,.0f}".format(monthly) }}</div>
+              <div class="text-muted small mt-1">Overall monthly cap</div>
+              {% if total_expenses > 0 %}
+              {% set used_pct = [(month_spending / monthly * 100)|int, 100]|min %}
+              <div class="mt-3">
+                <div class="progress" style="height:10px;border-radius:6px">
+                  <div class="progress-bar {{ 'bg-danger' if used_pct>=100 else ('bg-warning' if used_pct>=80 else 'bg-success') }}"
+                       style="width:{{ used_pct }}%"></div>
+                </div>
+                <div class="small text-muted mt-1">{{ currency_symbol }}{{ "{:,.0f}".format(month_spending) }} used ({{ used_pct }}%)</div>
+              </div>
+              {% endif %}
+            {% else %}
+              <div class="text-muted py-2">No overall limit set</div>
+            {% endif %}
+          </div>
+          <div class="card-footer bg-white text-center">
+            <a href="{{ url_for('budget_settings') }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-edit me-1"></i>Edit Budget Settings</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-8">
+        <div class="section-card card">
+          <div class="card-header bg-white fw-semibold"><i class="fas fa-list me-2"></i>Category-wise Spending Limits</div>
+          <div class="card-body p-0">
+            <table class="table data-table mb-0">
+              <thead><tr><th>Category</th><th class="text-end">Limit</th><th class="text-end">Spent This Month</th><th style="min-width:120px">Usage</th></tr></thead>
+              <tbody>
+                {% set has_any = [] %}
+                {% for cat in categories %}
+                  {% set limit = budget_settings.get(cat) %}
+                  {% if limit and limit > 0 %}
+                    {% set _ = has_any.append(1) %}
+                    {% set spent = monthly_cat_spending.get(cat, 0) %}
+                    {% set pct = [(spent / limit * 100)|int, 100]|min %}
+                    <tr>
+                      <td>{{ cat }}</td>
+                      <td class="text-end">{{ currency_symbol }}{{ "{:,.0f}".format(limit) }}</td>
+                      <td class="text-end fw-semibold {{ 'text-danger' if pct>=100 else ('text-warning' if pct>=80 else 'text-success') }}">
+                        {{ currency_symbol }}{{ "{:,.0f}".format(spent) }}
+                      </td>
+                      <td>
+                        <div class="progress" style="height:7px;border-radius:4px">
+                          <div class="progress-bar {{ 'bg-danger' if pct>=100 else ('bg-warning' if pct>=80 else 'bg-success') }}"
+                               style="width:{{ pct }}%"></div>
+                        </div>
+                        <span style="font-size:.7rem;color:#9ca3af">{{ pct }}%</span>
+                      </td>
+                    </tr>
+                  {% endif %}
+                {% endfor %}
+                {% if not has_any %}
+                <tr><td colspan="4" class="no-data">No category limits set. <a href="{{ url_for('budget_settings') }}">Set limits →</a></td></tr>
+                {% endif %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ TAB 5: TRANSACTION HISTORY ══════════════════════════════ -->
+  <div class="tab-pane fade" id="tab-history" role="tabpanel">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0 fw-semibold">{{ transaction_history|length }} transactions — newest first</h6>
+      <div class="d-flex gap-2">
+        <select id="historyFilter" class="form-select form-select-sm" style="max-width:170px" onchange="filterHistory()">
+          <option value="all">All transactions</option>
+          <option value="income">Income only</option>
+          <option value="expense">Expenses only</option>
+        </select>
+        <button class="btn btn-sm btn-outline-secondary" onclick="exportHistory()"><i class="fas fa-download me-1"></i>CSV</button>
+      </div>
+    </div>
+
+    <div id="historyList">
+      {% for txn in transaction_history %}
+      <div class="timeline-item timeline-{{ txn['type'] }}" data-type="{{ txn['type'] }}">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <span class="badge {{ 'bg-success' if txn['type']=='income' else 'bg-danger' }} me-2" style="font-size:.68rem">{{ txn['type']|upper }}</span>
+            <strong>{{ txn['label'] }}</strong>
+            {% if txn['description'] %}<span class="text-muted small ms-2">{{ txn['description'] }}</span>{% endif %}
+            {% if txn['payment_method'] %}<span class="badge bg-light text-dark ms-1" style="font-size:.68rem">{{ txn['payment_method'] }}</span>{% endif %}
+          </div>
+          <div class="text-end ms-3" style="min-width:150px;flex-shrink:0">
+            <div class="fw-bold {{ 'text-success' if txn['type']=='income' else 'text-danger' }}">
+              {{ '+' if txn['type']=='income' else '−' }}{{ currency_symbol }}{{ "{:,.2f}".format(txn['amount']) }}
+            </div>
+            <div class="text-muted" style="font-size:.7rem">{{ txn['date'] }}{% if txn['created_at'] %} &middot; {{ txn['created_at'][:16] }}{% endif %}</div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <p class="no-data">No transactions recorded yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- ═══ TAB 6: SPENDING ANALYTICS ═══════════════════════════════ -->
+  <div class="tab-pane fade" id="tab-analytics" role="tabpanel">
+
+    <div class="row g-2 mb-4">
+      <div class="col-6 col-md-3"><div class="stat-mini"><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(today_spending) }}</div><div class="lbl">Today</div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-mini"><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(week_spending) }}</div><div class="lbl">This Week</div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-mini"><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(month_spending) }}</div><div class="lbl">This Month</div></div></div>
+      <div class="col-6 col-md-3"><div class="stat-mini"><div class="val" style="color:#10b981">{{ savings_rate }}%</div><div class="lbl">Savings Rate</div></div></div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-5">
+        <div class="section-card card">
+          <div class="card-header bg-white fw-semibold"><i class="fas fa-chart-pie me-2 text-primary"></i>Category-wise Analysis</div>
+          <div class="card-body">
+            {% if category_breakdown %}
+            <canvas id="catPieChart" style="max-height:200px"></canvas>
+            <div class="mt-3">
+              {% for cat, amt in category_breakdown.items() %}
+              {% set pct = ((amt / total_expenses * 100) if total_expenses > 0 else 0)|round(1) %}
+              <div class="d-flex justify-content-between small mb-1">
+                <span>{{ cat }}</span>
+                <span class="fw-semibold">{{ currency_symbol }}{{ "{:,.0f}".format(amt) }} <span class="text-muted">({{ pct }}%)</span></span>
+              </div>
+              {% endfor %}
+            </div>
+            {% else %}
+            <p class="no-data">No expense data yet.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      <div class="col-md-7">
+        <div class="section-card card">
+          <div class="card-header bg-white fw-semibold"><i class="fas fa-chart-bar me-2 text-success"></i>Monthly Spending Trend</div>
+          <div class="card-body">
+            {% if monthly_spending %}
+            <canvas id="monthlyChart" style="max-height:220px"></canvas>
+            {% else %}
+            <p class="no-data">No monthly data yet.</p>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AI Predictions -->
+    <div class="section-card card">
+      <div class="card-header bg-white fw-semibold"><i class="fas fa-brain me-2" style="color:#8b5cf6"></i>AI Predictions &amp; Insights</div>
+      <div class="card-body">
+        {% if prediction %}
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md-3"><div class="stat-mini"><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(prediction['spent_so_far']) }}</div><div class="lbl">Spent So Far</div></div></div>
+          <div class="col-6 col-md-3"><div class="stat-mini"><div class="val">{{ currency_symbol }}{{ "{:,.0f}".format(prediction['daily_rate']) }}</div><div class="lbl">Daily Rate</div></div></div>
+          <div class="col-6 col-md-3"><div class="stat-mini"><div class="val" style="color:#f59e0b">{{ currency_symbol }}{{ "{:,.0f}".format(prediction['predicted_total']) }}</div><div class="lbl">Predicted Total</div></div></div>
+          <div class="col-6 col-md-3"><div class="stat-mini"><div class="val">{{ prediction['days_remaining'] }}</div><div class="lbl">Days Left</div></div></div>
+        </div>
+        {% endif %}
+        <div class="row g-3">
+          <div class="col-md-6">
+            <p class="fw-semibold small mb-2"><i class="fas fa-search text-info me-1"></i>Spending Patterns</p>
+            {% for p in spending_patterns %}<div class="small p-2 bg-light rounded mb-1">{{ p }}</div>{% endfor %}
+          </div>
+          <div class="col-md-6">
+            <p class="fw-semibold small mb-2"><i class="fas fa-piggy-bank text-success me-1"></i>Savings Suggestions</p>
+            {% for s in savings_suggestions %}<div class="small p-2 bg-light rounded mb-1">{{ s }}</div>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TAB 7: NOTIFICATION LOGS ════════════════════════════════ -->
+  <div class="tab-pane fade" id="tab-notifs" role="tabpanel">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h6 class="mb-0 fw-semibold">{{ notif_logs|length }} notification log(s)</h6>
+      <div class="d-flex gap-2">
+        <select id="notifLevel" class="form-select form-select-sm" style="max-width:140px" onchange="filterNotifs()">
+          <option value="">All levels</option>
+          <option value="critical">Critical</option>
+          <option value="warning">Warning</option>
+          <option value="success">Success</option>
+          <option value="info">Info</option>
+        </select>
+        <select id="notifType" class="form-select form-select-sm" style="max-width:160px" onchange="filterNotifs()">
+          <option value="">All types</option>
+          {% for t in notif_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-sm btn-outline-secondary" onclick="exportNotifs()"><i class="fas fa-download me-1"></i>CSV</button>
+      </div>
+    </div>
+
+    <div id="notifList">
+      {% for log in notif_logs %}
+      <div class="p-3 mb-2 rounded border notif-{{ log['level'] }}"
+           data-level="{{ log['level'] }}" data-type="{{ log['type'] }}"
+           style="font-size:.875rem;background:#fff">
+        <div class="d-flex justify-content-between align-items-start gap-3">
+          <div>
+            <span class="badge me-1 {{ 'bg-danger' if log['level']=='critical' else ('bg-warning text-dark' if log['level']=='warning' else ('bg-success' if log['level']=='success' else 'bg-info text-dark')) }}">
+              {{ log['level']|upper }}
+            </span>
+            <span class="badge bg-light text-secondary me-2" style="font-size:.7rem">{{ log['type'] }}</span>
+            <span class="notif-msg">{{ log['message'] }}</span>
+          </div>
+          <div class="text-end" style="min-width:150px;flex-shrink:0">
+            <div class="text-muted small">{{ log['sent_at'][:16] }}</div>
+            <div class="mt-1">
+              {% if log['acknowledged'] %}
+                <span class="badge bg-light text-success" style="font-size:.7rem"><i class="fas fa-check me-1"></i>Acknowledged</span>
+              {% else %}
+                <button class="btn btn-sm btn-outline-primary py-0" style="font-size:.72rem" onclick="ackNotif({{ log['id'] }}, this)">Mark Read</button>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <p class="no-data">No notification logs yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+</div><!-- /tab-content -->
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Income search + month filter ──────────────────────────────────
+function filterIncome() {
+  const q = document.getElementById('incomeSearch').value.trim().toLowerCase();
+  const m = document.getElementById('incomeMonth').value;
+  let shown = 0;
+  document.querySelectorAll('#incomeTbody tr').forEach(row => {
+    const src = (row.querySelector('.src-text')?.innerText || '').toLowerCase();
+    const mon = row.cells[1]?.innerText?.slice(0,7) || '';
+    const ok  = (!q || src.includes(q)) && (!m || mon === m);
+    row.style.display = ok ? '' : 'none';
+    if(ok) shown++;
+  });
+  const el = document.getElementById('incomeCount');
+  if(el) el.textContent = (q || m) ? `${shown} result(s)` : '';
+}
+document.getElementById('incomeSearch').addEventListener('input', filterIncome);
+document.getElementById('incomeMonth').addEventListener('change', filterIncome);
+
+// ── Expense filters ───────────────────────────────────────────────
+function filterExpenses() {
+  const q   = document.getElementById('expSearch').value.trim().toLowerCase();
+  const cat = document.getElementById('expCategory').value;
+  const mon = document.getElementById('expMonth').value;
+  const mth = document.getElementById('expMethod').value;
+  let shown = 0;
+  document.querySelectorAll('#expenseTbody tr').forEach(row => {
+    if(row.cells.length < 6) return;
+    const desc   = (row.cells[3]?.innerText || '').toLowerCase();
+    const rowCat = (row.cells[2]?.innerText || '').trim();
+    const date   = (row.cells[1]?.innerText || '').slice(0,7);
+    const method = (row.cells[4]?.innerText || '').trim();
+    const ok = (!q   || desc.includes(q))
+            && (!cat || rowCat === cat)
+            && (!mon || date === mon)
+            && (!mth || method === mth);
+    row.style.display = ok ? '' : 'none';
+    if(ok) shown++;
+  });
+  const el = document.getElementById('expCount');
+  if(el) el.textContent = (q || cat || mon || mth) ? `${shown} result(s)` : '';
+}
+['expSearch','expCategory','expMonth','expMethod'].forEach(id => {
+  const el = document.getElementById(id);
+  if(el) el.addEventListener(id==='expSearch'?'input':'change', filterExpenses);
+});
+
+// ── History filter ────────────────────────────────────────────────
+function filterHistory() {
+  const f = document.getElementById('historyFilter').value;
+  document.querySelectorAll('#historyList .timeline-item').forEach(el => {
+    el.style.display = (f === 'all' || el.dataset.type === f) ? '' : 'none';
+  });
+}
+
+// ── Notification filter ───────────────────────────────────────────
+function filterNotifs() {
+  const lv = document.getElementById('notifLevel').value;
+  const tp = document.getElementById('notifType').value;
+  document.querySelectorAll('#notifList [data-level]').forEach(el => {
+    el.style.display = ((!lv || el.dataset.level === lv) && (!tp || el.dataset.type === tp)) ? '' : 'none';
+  });
+}
+
+// ── Acknowledge notification ──────────────────────────────────────
+function ackNotif(id, btn) {
+  fetch('/notifications/acknowledge/' + id, {method:'POST'})
+    .then(() => {
+      btn.parentElement.innerHTML = '<span class="badge bg-light text-success" style="font-size:.7rem"><i class="fas fa-check me-1"></i>Acknowledged</span>';
+    });
+}
+
+// ── CSV exports ───────────────────────────────────────────────────
+function exportTableById(tableId, filename) {
+  const table = document.getElementById(tableId);
+  const rows  = [];
+  const headers = [...table.querySelectorAll('thead th')].map(th => `"${th.innerText}"`);
+  headers.pop(); // remove action column
+  rows.push(headers.join(','));
+  table.querySelectorAll('tbody tr').forEach(tr => {
+    if(tr.style.display === 'none' || tr.cells.length < 2) return;
+    const cells = [...tr.querySelectorAll('td')];
+    cells.pop();
+    rows.push(cells.map(td => `"${td.innerText.replace(/\n/g,' ').replace(/"/g,'""')}"`).join(','));
+  });
+  downloadCSV(rows.join('\n'), filename + '.csv');
+}
+
+function exportHistory() {
+  const rows = ['"Type","Date","Label","Amount","Description","Payment Method"'];
+  document.querySelectorAll('#historyList .timeline-item').forEach(el => {
+    if(el.style.display === 'none') return;
+    const type  = el.dataset.type;
+    const label = el.querySelector('strong')?.innerText || '';
+    const amt   = el.querySelector('.fw-bold')?.innerText || '';
+    const date  = el.querySelector('.text-muted')?.innerText?.split('·')[0]?.trim() || '';
+    const desc  = el.querySelector('.text-muted.small')?.innerText || '';
+    rows.push(`"${type}","${date}","${label}","${amt}","${desc}",""`);
+  });
+  downloadCSV(rows.join('\n'), 'transaction_history.csv');
+}
+
+function exportNotifs() {
+  const rows = ['"Time","Type","Level","Message","Acknowledged"'];
+  document.querySelectorAll('#notifList [data-level]').forEach(el => {
+    if(el.style.display === 'none') return;
+    const time  = (el.querySelector('.text-muted.small')?.innerText || '').trim();
+    const type  = el.dataset.type;
+    const level = el.dataset.level;
+    const msg   = (el.querySelector('.notif-msg')?.innerText || '').replace(/"/g,'""');
+    const ack   = el.querySelector('.text-success') ? 'Yes' : 'No';
+    rows.push(`"${time}","${type}","${level}","${msg}","${ack}"`);
+  });
+  downloadCSV(rows.join('\n'), 'notification_logs.csv');
+}
+
+function downloadCSV(content, filename) {
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(content);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+// ── Charts (only rendered when tab is visible to avoid size=0 bug) ──
+const catData     = {{ category_breakdown | tojson }};
+const monthlyData = {{ monthly_spending   | tojson }};
+const palette = ['#6366f1','#10b981','#f59e0b','#ef4444','#8b5cf6','#3b82f6','#ec4899','#14b8a6','#f97316','#84cc16'];
+
+let chartsInited = false;
+document.querySelector('[data-bs-target="#tab-analytics"]').addEventListener('shown.bs.tab', () => {
+  if(chartsInited) return;
+  chartsInited = true;
+  if(Object.keys(catData).length) {
+    new Chart(document.getElementById('catPieChart'), {
+      type: 'doughnut',
+      data: { labels: Object.keys(catData), datasets:[{ data: Object.values(catData), backgroundColor: palette }] },
+      options: { plugins:{ legend:{ position:'bottom', labels:{font:{size:11}} } }, cutout:'60%' }
+    });
+  }
+  if(Object.keys(monthlyData).length) {
+    new Chart(document.getElementById('monthlyChart'), {
+      type: 'bar',
+      data: { labels: Object.keys(monthlyData), datasets:[{
+        label:'Monthly Spend', data: Object.values(monthlyData), backgroundColor:'#6366f1', borderRadius:6
+      }]},
+      options: { plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true}} }
+    });
+  }
+});
+</script>
+{% endblock %}

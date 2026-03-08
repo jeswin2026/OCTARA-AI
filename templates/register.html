@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Register — AI Budget Advisor</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet"/>
+  <style>
+    body { background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4f46e5 100%); min-height: 100vh; display:flex; align-items:center; }
+    .auth-card { background:#fff; border-radius:20px; box-shadow:0 20px 60px rgba(0,0,0,.3); max-width:440px; width:100%; }
+    .auth-header { background: linear-gradient(135deg,#4f46e5,#7c3aed); border-radius:20px 20px 0 0; padding:2rem; text-align:center; color:#fff; }
+    .auth-header h4 { font-weight:700; margin:0; }
+    .auth-body { padding:2rem; }
+    .form-control { border-radius:10px; border:1.5px solid #e5e7eb; padding:.7rem 1rem; }
+    .form-control:focus { border-color:#4f46e5; box-shadow:0 0 0 3px rgba(79,70,229,.1); }
+    .btn-primary { background:linear-gradient(135deg,#4f46e5,#7c3aed); border:none; border-radius:10px; padding:.75rem; font-weight:600; width:100%; }
+    .input-group-text { background:#f9fafb; border:1.5px solid #e5e7eb; border-radius:10px 0 0 10px; }
+    .hint { font-size:.78rem; color:#6b7280; margin-top:.3rem; }
+    .strength-bar { height:4px; border-radius:4px; transition:.3s; background:#e5e7eb; margin-top:.4rem; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="row justify-content-center">
+    <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+      <div class="auth-card mx-auto">
+        <div class="auth-header">
+          <i class="fas fa-user-plus fa-2x mb-2"></i>
+          <h4>Create Account</h4>
+          <small>Start tracking your finances</small>
+        </div>
+        <div class="auth-body">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for cat, msg in messages %}
+              <div class="alert alert-{{ 'danger' if cat=='error' else 'success' }} alert-dismissible fade show mb-3">
+                {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+              </div>
+            {% endfor %}
+          {% endwith %}
+          <form method="POST" id="regForm">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Full Name / Username</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="fas fa-user text-muted"></i></span>
+                <input type="text" name="username" id="username" class="form-control" placeholder="Letters and spaces only" required/>
+              </div>
+              <div class="hint">Only letters (A–Z, a–z) and spaces allowed.</div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Password</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="fas fa-lock text-muted"></i></span>
+                <input type="password" name="password" id="pw" class="form-control" placeholder="Min 6 chars, letters + numbers" required oninput="checkStrength(this.value)"/>
+                <button type="button" class="btn btn-outline-secondary border" onclick="togglePw('pw','e1')"><i class="fas fa-eye" id="e1"></i></button>
+              </div>
+              <div class="strength-bar" id="strBar"></div>
+              <div class="hint" id="strText">Letters (A–Z, a–z), numbers (0–9) and special characters allowed.</div>
+            </div>
+            <div class="mb-4">
+              <label class="form-label fw-semibold">Confirm Password</label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="fas fa-lock text-muted"></i></span>
+                <input type="password" name="confirm_password" id="cpw" class="form-control" placeholder="Re-enter password" required/>
+                <button type="button" class="btn btn-outline-secondary border" onclick="togglePw('cpw','e2')"><i class="fas fa-eye" id="e2"></i></button>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-user-plus me-2"></i>Create Account</button>
+          </form>
+          <hr class="my-3"/>
+          <p class="text-center mb-0 text-muted small">Already have an account? <a href="{{ url_for('login') }}" class="text-primary fw-semibold">Sign in</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+<script>
+function togglePw(id,iconId){
+  const i=document.getElementById(id),e=document.getElementById(iconId);
+  if(i.type==='password'){i.type='text';e.className='fas fa-eye-slash';}
+  else{i.type='password';e.className='fas fa-eye';}
+}
+function checkStrength(pw){
+  const bar=document.getElementById('strBar'),txt=document.getElementById('strText');
+  let score=0;
+  if(pw.length>=6) score++;
+  if(/[A-Z]/.test(pw)) score++;
+  if(/[0-9]/.test(pw)) score++;
+  if(/[^A-Za-z0-9]/.test(pw)) score++;
+  const colors=['#ef4444','#f59e0b','#10b981','#059669'];
+  const labels=['Weak','Fair','Good','Strong'];
+  bar.style.width=(score*25)+'%';
+  bar.style.background=colors[score-1]||'#e5e7eb';
+  txt.textContent=score>0?'Strength: '+labels[score-1]:'Letters, numbers and special characters allowed.';
+}
+// Validate username on client
+document.getElementById('regForm').addEventListener('submit',function(e){
+  const un=document.getElementById('username').value;
+  if(!/^[A-Za-z ]+$/.test(un)){
+    e.preventDefault();alert('Username must contain only letters and spaces.');
+  }
+});
+</script>
+</body>
+</html>

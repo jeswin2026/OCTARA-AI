@@ -1,0 +1,38 @@
+# Database
+database.db
+*.db
+*.sqlite
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Environment & secrets
+.env
+.env.local
+*.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.pycache
+*.egg-info/
+dist/
+build/
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# VS Code
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
